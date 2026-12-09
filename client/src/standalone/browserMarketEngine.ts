@@ -372,20 +372,28 @@ export class BrowserMarketEngine {
       this.mode = nextMode;
       if (this.mode === 'live') {
         this.clearSimTimer();
+        // Never retain fake Demo quotes/candles when entering Live mode
+        this.quotes = {};
+        this.candles = {};
+        this.cumValueBySym = {};
         this.fugleReconnectAttempts = 0;
         this.connectFugleWs();
       } else {
         this.teardownFugleWs();
         this.fugleLastError = null;
+        this.quotes = {};
+        this.candles = {};
+        this.cumValueBySym = {};
         for (const item of this.watchlist) {
-          if (!this.quotes[item.symbol] || this.quotes[item.symbol]!.source !== 'demo') {
-            this.initSimStock(item.symbol, item.name);
-          }
+          this.initSimStock(item.symbol, item.name);
         }
         this.ensureSimTimer();
       }
     } else if (this.mode === 'live' && keyChanged) {
       this.teardownFugleWs();
+      this.quotes = {};
+      this.candles = {};
+      this.cumValueBySym = {};
       this.fugleReconnectAttempts = 0;
       if (this.fugleKey) {
         this.connectFugleWs();
@@ -533,8 +541,10 @@ export class BrowserMarketEngine {
       return;
     }
 
-    if (msg.event === 'data' && msg.data) {
-      this.ingestFugleFrame(msg.data);
+    // Fugle `aggregates` sends `event: 'snapshot'` right after subscribe
+    // (and ONLY `snapshot` when market is closed) plus `event: 'data'` on live ticks.
+    if ((msg.event === 'snapshot' || msg.event === 'data') && msg.data) {
+      this.ingestFugleFrame(msg.data, msg.event === 'snapshot');
     }
   }
 
@@ -569,11 +579,12 @@ export class BrowserMarketEngine {
     }
   }
 
-  private ingestFugleFrame(raw: Record<string, unknown>): void {
+  private ingestFugleFrame(raw: Record<string, unknown>, isSnapshot = false): void {
     const sym = String(raw['symbol'] ?? '').trim().toUpperCase();
     if (!sym) return;
 
-    const prev = this.quotes[sym];
+    const existing = this.quotes[sym];
+    const prev = existing?.source === 'live' ? existing : undefined;
     const name =
       (typeof raw['name'] === 'string' && raw['name'].trim()) ||
       prev?.name ||
@@ -588,11 +599,11 @@ export class BrowserMarketEngine {
     const num = (v: unknown): number | null =>
       typeof v === 'number' && Number.isFinite(v) ? v : null;
 
+    // Never fall back to fake Demo STOCK_CATALOG prices in Live mode
     const referencePrice =
       num(raw['referencePrice']) ??
       num(raw['previousClose']) ??
       prev?.referencePrice ??
-      STOCK_CATALOG[sym]?.ref ??
       0;
 
     const lastPrice =
@@ -619,7 +630,11 @@ export class BrowserMarketEngine {
     const changePercent =
       num(raw['changePercent']) ??
       (referencePrice > 0 ? round2(((lastPrice - referencePrice) / referencePrice) * 100) : 0);
-    const volume = num(total.tradeVolume) ?? prev?.volume ?? 0;
+    const volume =
+      num(total.tradeVolume) ??
+      num(raw['tradeVolume']) ??
+      prev?.volume ??
+      0;
     const lastSize =
       (isTrial ? num(lastTrial.size) : null) ?? num(lastTrade.size) ?? prev?.lastSize ?? 0;
     const timestamp = normalizeTs(
@@ -627,15 +642,23 @@ export class BrowserMarketEngine {
       Date.now(),
     );
 
+    const openPrice = num(raw['openPrice']) ?? prev?.openPrice ?? (isSnapshot ? lastPrice : null);
+    const highPrice =
+      num(raw['highPrice']) ??
+      (prev?.highPrice != null ? Math.max(prev.highPrice, lastPrice) : lastPrice);
+    const lowPrice =
+      num(raw['lowPrice']) ??
+      (prev?.lowPrice != null ? Math.min(prev.lowPrice, lastPrice) : lastPrice);
+
     const quote: QuoteSnapshot = {
       symbol: sym,
       name,
       referencePrice,
       limitUpPrice,
       limitDownPrice,
-      openPrice: num(raw['openPrice']) ?? prev?.openPrice ?? lastPrice,
-      highPrice: num(raw['highPrice']) ?? Math.max(prev?.highPrice ?? lastPrice, lastPrice),
-      lowPrice: num(raw['lowPrice']) ?? Math.min(prev?.lowPrice ?? lastPrice, lastPrice),
+      openPrice,
+      highPrice,
+      lowPrice,
       lastPrice,
       closePrice: num(raw['closePrice']) ?? lastPrice,
       avgPrice,

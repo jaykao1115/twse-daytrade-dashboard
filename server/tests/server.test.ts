@@ -94,6 +94,39 @@ describe('FugleLiveProvider & Normalizers', () => {
     expect(subFrames).toHaveLength(5);
     expect(subFrames.every((f) => f.data?.channel === 'aggregates')).toBe(true);
 
+    // Post-close / initial subscribe: Fugle sends `event: 'snapshot'` (not 'data')
+    handlers['message']?.forEach((fn) =>
+      fn(
+        JSON.stringify({
+          event: 'snapshot',
+          channel: 'aggregates',
+          data: {
+            symbol: '2330',
+            name: '台積電',
+            referencePrice: 1080,
+            previousClose: 1080,
+            openPrice: 1085,
+            highPrice: 1095,
+            lowPrice: 1080,
+            closePrice: 1090,
+            lastPrice: 1090,
+            avgPrice: 1088.5,
+            change: 10,
+            changePercent: 0.93,
+            total: { tradeVolume: 28500 },
+            isClose: true,
+            lastUpdated: 1733635800000000,
+          },
+        }),
+      ),
+    );
+    const snapQuote = provider.getQuote('2330');
+    expect(snapQuote).toBeDefined();
+    expect(snapQuote!.lastPrice).toBe(1090);
+    expect(snapQuote!.referencePrice).toBe(1080);
+    expect(snapQuote!.volume).toBe(28500);
+    expect(snapQuote!.source).toBe('live');
+
     // Ensure secret key never leaks into status lastError
     const status = provider.getFugleStatus();
     expect(JSON.stringify(status)).not.toContain(secretKey);

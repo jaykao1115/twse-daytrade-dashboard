@@ -160,11 +160,17 @@ export function SettingsModal({
               type="password"
               data-testid="fugle-key-input"
               value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setApiKeyInput(val);
+                if (val.trim().length > 0 && mode === 'demo') {
+                  setMode('live');
+                }
+              }}
               placeholder={
                 config.fugleKeyConfigured
                   ? '若要更換請輸入新的 API Key（留空則維持現有）'
-                  : '貼上您的 Fugle MarketData API Key'
+                  : '貼上您的 Fugle MarketData API Key（填入後自動切換至富果即時 LIVE）'
               }
               autoComplete="off"
               className="w-full px-3 py-2 rounded-xl bg-[#0b0f17] border border-[#1f2937] font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500"

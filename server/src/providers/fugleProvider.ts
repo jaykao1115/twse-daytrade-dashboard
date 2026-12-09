@@ -817,7 +817,7 @@ export class FugleLiveProvider implements MarketDataProvider {
       return;
     }
 
-    if (msg.event === 'data' && msg.data) {
+    if ((msg.event === 'snapshot' || msg.event === 'data') && msg.data) {
       const rawQuote = msg.data as unknown as RawFugleQuote;
       const sym = String(rawQuote.symbol ?? '').trim().toUpperCase();
       if (!sym) return;
