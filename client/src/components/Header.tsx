@@ -1,12 +1,20 @@
-import type {
-  DataSourceMode,
-  FugleStatus,
-  MarketSessionInfo,
-  SimSpeed,
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  formatTwsePrice,
+  getTaipeiTimeParts,
+  type AlertEvent,
+  type DataSourceMode,
+  type FugleStatus,
+  type MarketSessionInfo,
+  type SimSpeed,
 } from '@twse/shared';
 import {
   Activity,
   Bell,
+  BellRing,
+  Check,
+  CheckCheck,
+  ChevronRight,
   Pause,
   Play,
   RotateCcw,
@@ -16,7 +24,9 @@ import {
   VolumeX,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
+import { formatConditionSymbol, TARGET_TYPE_STYLES } from '../utils/targetStyles';
 
 export interface HeaderProps {
   mode: DataSourceMode;
@@ -26,6 +36,7 @@ export interface HeaderProps {
   simSpeed: SimSpeed;
   fugleStatus: FugleStatus;
   unackAlertCount: number;
+  alerts: AlertEvent[];
   muted: boolean;
   onToggleMute: () => void;
   onToggleSimRunning: () => void;
@@ -33,6 +44,10 @@ export interface HeaderProps {
   onResetSim: () => void;
   onOpenImport: () => void;
   onOpenSettings: () => void;
+  onAckAlert: (id: string) => Promise<void>;
+  onAckAllAlerts: () => Promise<void>;
+  onSelectSymbol: (symbol: string) => void;
+  onJumpToAlertLog: () => void;
 }
 
 export function Header({
@@ -43,6 +58,7 @@ export function Header({
   simSpeed,
   fugleStatus,
   unackAlertCount,
+  alerts,
   muted,
   onToggleMute,
   onToggleSimRunning,
@@ -50,8 +66,48 @@ export function Header({
   onResetSim,
   onOpenImport,
   onOpenSettings,
+  onAckAlert,
+  onAckAllAlerts,
+  onSelectSymbol,
+  onJumpToAlertLog,
 }: HeaderProps) {
   const isLive = mode === 'live';
+  const [alertMenuOpen, setAlertMenuOpen] = useState(false);
+  const alertPopoverWrapperRef = useRef<HTMLDivElement | null>(null);
+  const alertBellButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!alertMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        alertPopoverWrapperRef.current &&
+        !alertPopoverWrapperRef.current.contains(event.target as Node)
+      ) {
+        setAlertMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAlertMenuOpen(false);
+        alertBellButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [alertMenuOpen]);
+
+  const sortedAlerts = useMemo(() => {
+    return [...alerts]
+      .sort((a, b) => Number(a.acknowledged) - Number(b.acknowledged))
+      .slice(0, 15);
+  }, [alerts]);
 
   const v6Tone =
     session.v6Phase === 'FORCE_EXIT_WARNING'
@@ -99,7 +155,7 @@ export function Header({
       </div>
 
       {/* Main Toolbar */}
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Left: Title + Clock */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
@@ -212,16 +268,186 @@ export function Header({
             <span className="hidden md:inline">{muted ? '已靜音' : '音效開'}</span>
           </button>
 
-          {/* Alert Badge */}
-          <div className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs tabular-nums">
-            <Bell
-              className={`w-3.5 h-3.5 ${
-                unackAlertCount > 0 ? 'text-amber-400 animate-bounce' : 'text-slate-400'
+          {/* Alert Notification Bell & Popover */}
+          <div ref={alertPopoverWrapperRef}>
+            <button
+              ref={alertBellButtonRef}
+              type="button"
+              data-testid="alert-bell-btn"
+              onClick={() => setAlertMenuOpen((prev) => !prev)}
+              aria-label={
+                unackAlertCount > 0
+                  ? `警示通知（${unackAlertCount} 則未讀）`
+                  : '警示通知（無未讀）'
+              }
+              aria-expanded={alertMenuOpen}
+              aria-haspopup="dialog"
+              aria-controls="header-alert-popover"
+              className={`min-h-[34px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs tabular-nums transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 active:scale-[0.98] ${
+                unackAlertCount > 0 || alertMenuOpen
+                  ? 'bg-amber-500/15 border-amber-500/50 text-amber-200 hover:bg-amber-500/25 hover:border-amber-400/70'
+                  : 'bg-[#111827] border-[#1f2937] text-slate-300 hover:border-slate-500 hover:text-white'
               }`}
-            />
-            <span className={unackAlertCount > 0 ? 'text-amber-300 font-bold' : 'text-slate-400'}>
-              {unackAlertCount}
-            </span>
+            >
+              <Bell
+                className={`w-3.5 h-3.5 ${
+                  unackAlertCount > 0 ? 'text-amber-400 animate-bounce' : 'text-slate-400'
+                }`}
+              />
+              <span className={unackAlertCount > 0 ? 'text-amber-300 font-bold' : 'text-slate-400'}>
+                {unackAlertCount}
+              </span>
+            </button>
+
+            {alertMenuOpen && (
+              <div
+                id="header-alert-popover"
+                role="dialog"
+                aria-label="即時警示通知"
+                data-testid="alert-popover"
+                className="absolute left-3 right-3 top-full mt-1.5 sm:left-auto sm:right-5 sm:top-full sm:mt-2 sm:w-96 z-40 rounded-2xl bg-[#111827] border border-[#1f2937] shadow-2xl overflow-hidden"
+              >
+                {/* Popover Header */}
+                <div className="px-3.5 py-2.5 border-b border-[#1f2937] bg-[#0d1320] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <BellRing className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="text-xs font-semibold text-white truncate">即時警示通知</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
+                        unackAlertCount > 0
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                          : 'bg-slate-800 text-slate-400 border border-slate-700'
+                      }`}
+                    >
+                      {unackAlertCount > 0 ? `${unackAlertCount} 未讀` : '無未讀'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {unackAlertCount > 0 && (
+                      <button
+                        type="button"
+                        data-testid="alert-popover-ack-all-btn"
+                        onClick={() => void onAckAllAlerts().catch(() => {})}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-[11px] font-medium transition cursor-pointer"
+                      >
+                        <CheckCheck className="w-3 h-3" />
+                        <span>全部確認</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlertMenuOpen(false);
+                        alertBellButtonRef.current?.focus();
+                      }}
+                      aria-label="關閉通知選單"
+                      className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-[#1f2937] transition cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Popover Body */}
+                <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto divide-y divide-[#1f2937]/70">
+                  {sortedAlerts.length === 0 ? (
+                    <div className="py-8 px-4 text-center space-y-1">
+                      <p className="text-xs font-medium text-slate-300">尚無觸發警示紀錄</p>
+                      <p className="text-[11px] text-slate-500">
+                        當個股觸及目標價條件時，將即時顯示於此處
+                      </p>
+                    </div>
+                  ) : (
+                    sortedAlerts.map((alert) => {
+                      const style = TARGET_TYPE_STYLES[alert.type];
+                      const timeStr = getTaipeiTimeParts(alert.timestamp).taipeiTimeStr;
+                      return (
+                        <div
+                          key={alert.id}
+                          className={`px-3.5 py-2.5 flex items-start justify-between gap-2.5 text-xs transition ${
+                            alert.acknowledged
+                              ? 'bg-[#111827] opacity-70'
+                              : 'bg-amber-500/[0.04]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectSymbol(alert.symbol);
+                              setAlertMenuOpen(false);
+                            }}
+                            className="flex-1 min-w-0 text-left space-y-0.5 hover:opacity-90 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-bold text-sky-400">
+                                {alert.symbol}
+                              </span>
+                              <span className="text-slate-100 font-medium truncate">
+                                {alert.name}
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded border text-[10px] ${style.badgeClass}`}
+                              >
+                                {style.shortLabel}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono tabular-nums text-slate-300">
+                              觸發 <strong className="text-amber-300">{formatTwsePrice(alert.triggerPrice)}</strong>{' '}
+                              <span className="text-slate-400">
+                                ({formatConditionSymbol(alert.condition)}{' '}
+                                {formatTwsePrice(alert.targetPrice)})
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500 tabular-nums">
+                              {timeStr} TPE
+                              {alert.note ? (
+                                <span className="font-sans text-slate-400 ml-1.5">
+                                  · {alert.note}
+                                </span>
+                              ) : null}
+                            </div>
+                          </button>
+
+                          <div className="shrink-0 pt-0.5">
+                            {!alert.acknowledged ? (
+                              <button
+                                type="button"
+                                onClick={() => void onAckAlert(alert.id).catch(() => {})}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-[11px] font-medium transition cursor-pointer"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>確認</span>
+                              </button>
+                            ) : (
+                              <span className="inline-block px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[10px]">
+                                已確認
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Popover Footer */}
+                <div className="px-3.5 py-2 border-t border-[#1f2937] bg-[#0d1320]">
+                  <button
+                    type="button"
+                    data-testid="alert-popover-jump-log-btn"
+                    onClick={() => {
+                      setAlertMenuOpen(false);
+                      onJumpToAlertLog();
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg bg-[#111827] hover:bg-[#1f2937] border border-[#1f2937] text-xs font-medium text-sky-300 transition cursor-pointer"
+                  >
+                    <span>查看完整警示紀錄</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Watchlist Import */}

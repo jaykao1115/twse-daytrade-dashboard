@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import {
   formatTwsePrice,
   getTaipeiTimeParts,
@@ -15,6 +15,8 @@ export interface AlertCenterProps {
   onClearAlerts: () => Promise<void>;
   onDismissToast: (id: string) => void;
   onSelectSymbol: (symbol: string) => void;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  highlighted?: boolean;
 }
 
 export function AlertCenter({
@@ -25,6 +27,8 @@ export function AlertCenter({
   onClearAlerts,
   onDismissToast,
   onSelectSymbol,
+  panelRef,
+  highlighted = false,
 }: AlertCenterProps) {
   const [filterMode, setFilterMode] = useState<'all' | 'unread'>('all');
 
@@ -81,8 +85,13 @@ export function AlertCenter({
 
       {/* Alert Log Panel */}
       <div
+        ref={panelRef}
         data-testid="alert-log"
-        className="rounded-2xl bg-[#111827] border border-[#1f2937] p-3.5 sm:p-4 space-y-3"
+        className={`rounded-2xl bg-[#111827] border p-3.5 sm:p-4 space-y-3 transition-all duration-300 ${
+          highlighted
+            ? 'ring-2 ring-amber-400/80 border-amber-400/70 shadow-lg shadow-amber-500/15'
+            : 'border-[#1f2937]'
+        }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

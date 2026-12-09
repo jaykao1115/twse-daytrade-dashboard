@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatTwsePrice } from '@twse/shared';
 import { Header } from './components/Header';
 import { WatchlistTable } from './components/WatchlistTable';
@@ -24,6 +24,17 @@ export function App() {
   const [selectedSymbol, setSelectedSymbol] = useState<string>('2330');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [alertLogHighlighted, setAlertLogHighlighted] = useState(false);
+  const alertLogRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   // Keep selectedSymbol valid whenever watchlist updates
   useEffect(() => {
@@ -60,6 +71,24 @@ export function App() {
     await actions.updateTarget(ruleId, { triggeredAt: null });
   };
 
+  const handleAckAllAlerts = useCallback(async () => {
+    const unread = state.alerts.filter((a) => !a.acknowledged);
+    if (unread.length === 0) return;
+    await Promise.allSettled(unread.map((a) => actions.ackAlert(a.id)));
+  }, [state.alerts, actions]);
+
+  const handleJumpToAlertLog = useCallback(() => {
+    alertLogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setAlertLogHighlighted(true);
+    if (highlightTimerRef.current !== null) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = setTimeout(() => {
+      setAlertLogHighlighted(false);
+      highlightTimerRef.current = null;
+    }, 1800);
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#0b0f17] text-slate-100 flex flex-col">
       <Header
@@ -70,6 +99,7 @@ export function App() {
         simSpeed={state.simSpeed}
         fugleStatus={state.fugleStatus}
         unackAlertCount={unackAlertCount}
+        alerts={state.alerts}
         muted={muted}
         onToggleMute={toggleMute}
         onToggleSimRunning={() => void actions.controlSim({ running: !state.simRunning })}
@@ -77,6 +107,10 @@ export function App() {
         onResetSim={() => void actions.controlSim({ reset: true })}
         onOpenImport={() => setImportOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onAckAlert={actions.ackAlert}
+        onAckAllAlerts={handleAckAllAlerts}
+        onSelectSymbol={setSelectedSymbol}
+        onJumpToAlertLog={handleJumpToAlertLog}
       />
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
@@ -190,6 +224,8 @@ export function App() {
               onClearAlerts={actions.clearAlerts}
               onDismissToast={actions.dismissToast}
               onSelectSymbol={setSelectedSymbol}
+              panelRef={alertLogRef}
+              highlighted={alertLogHighlighted}
             />
           </div>
 
