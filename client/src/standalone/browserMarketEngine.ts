@@ -60,6 +60,8 @@ interface PersistedBrowserData {
   alerts: AlertEvent[];
   feeDiscount: number;
   v6Guardrails: V6Guardrails;
+  mode?: DataSourceMode;
+  fugleKey?: string;
 }
 
 export interface BrowserEngineSnapshot {
@@ -115,7 +117,7 @@ function normalizeBook(raw: unknown): OrderBookLevel[] {
 
 export class BrowserMarketEngine {
   private mode: DataSourceMode = 'demo';
-  private fugleKey = ''; // Memory-only: never written to localStorage
+  private fugleKey = ''; // Persisted in browser localStorage only in GitHub Pages static mode
   private simRunning = true;
   private simSpeed: SimSpeed = 1;
   private feeDiscount = DEFAULT_FEE_DISCOUNT;
@@ -151,13 +153,19 @@ export class BrowserMarketEngine {
     this.onChange = onChange;
     this.onAlert = onAlert;
     this.loadPersisted();
-    for (const item of this.watchlist) {
-      this.initSimStock(item.symbol, item.name);
+    if (this.mode === 'demo') {
+      for (const item of this.watchlist) {
+        this.initSimStock(item.symbol, item.name);
+      }
     }
   }
 
   start(): void {
-    this.ensureSimTimer();
+    if (this.mode === 'live') {
+      this.connectFugleWs();
+    } else {
+      this.ensureSimTimer();
+    }
     this.emit();
   }
 
@@ -359,15 +367,18 @@ export class BrowserMarketEngine {
     }
 
     let keyChanged = false;
+    let clearedKey = false;
     if (typeof body.fugleApiKey === 'string') {
       const nextKey = body.fugleApiKey.trim();
       keyChanged = nextKey !== this.fugleKey;
+      clearedKey = nextKey.length === 0;
       this.fugleKey = nextKey;
       this.fugleAuthFailed = false;
       this.fugleLastError = null;
     }
 
-    const nextMode = body.mode ?? this.mode;
+    const nextMode: DataSourceMode =
+      body.mode ?? (clearedKey && this.mode === 'live' ? 'demo' : this.mode);
     if (nextMode !== this.mode) {
       this.mode = nextMode;
       if (this.mode === 'live') {
@@ -512,7 +523,9 @@ export class BrowserMarketEngine {
 
     if (msg.event === 'error') {
       const errText = String(msg.data?.['message'] ?? 'Fugle API 錯誤');
-      this.fugleLastError = errText.split(this.fugleKey).join('[REDACTED]');
+      this.fugleLastError = this.fugleKey
+        ? errText.split(this.fugleKey).join('[REDACTED]')
+        : errText;
       if (/auth|apikey|unauthoriz|invalid|401/i.test(errText)) {
         this.fugleAuthFailed = true;
         this.teardownFugleWs();
@@ -972,24 +985,30 @@ export class BrowserMarketEngine {
     return res.newAlerts;
   }
 
-  // ---- LocalStorage Persistence (watchlist/targets/alerts/settings only; NEVER API key) ----
+  // ---- LocalStorage Persistence (GitHub Pages static mode ONLY) ----
 
   private loadPersisted(): void {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersistedBrowserData>;
-        if (Array.isArray(parsed.watchlist) && parsed.watchlist.length > 0) {
-          this.watchlist = parsed.watchlist;
-          this.targets = Array.isArray(parsed.targets) ? parsed.targets : [];
-          this.alerts = Array.isArray(parsed.alerts) ? parsed.alerts : [];
+        const parsed = JSON.parse(raw) as Partial<PersistedBrowserData> | null;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           if (typeof parsed.feeDiscount === 'number' && parsed.feeDiscount > 0 && parsed.feeDiscount <= 1) {
             this.feeDiscount = parsed.feeDiscount;
           }
-          if (parsed.v6Guardrails) {
+          if (parsed.v6Guardrails && typeof parsed.v6Guardrails === 'object' && !Array.isArray(parsed.v6Guardrails)) {
             this.v6Guardrails = { ...DEFAULT_V6_GUARDRAILS, ...parsed.v6Guardrails };
           }
-          return;
+          const savedKey = typeof parsed.fugleKey === 'string' ? parsed.fugleKey.trim() : '';
+          this.fugleKey = savedKey;
+          this.mode = parsed.mode === 'live' && savedKey.length > 0 ? 'live' : 'demo';
+
+          if (Array.isArray(parsed.watchlist) && parsed.watchlist.length > 0) {
+            this.watchlist = parsed.watchlist;
+            this.targets = Array.isArray(parsed.targets) ? parsed.targets : [];
+            this.alerts = Array.isArray(parsed.alerts) ? parsed.alerts : [];
+            return;
+          }
         }
       }
     } catch {
@@ -1063,6 +1082,8 @@ export class BrowserMarketEngine {
         alerts: this.alerts,
         feeDiscount: this.feeDiscount,
         v6Guardrails: this.v6Guardrails,
+        mode: this.mode,
+        ...(this.fugleKey.length > 0 ? { fugleKey: this.fugleKey } : {}),
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {

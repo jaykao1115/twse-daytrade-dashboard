@@ -6,6 +6,7 @@ import type {
   UpdateConfigRequest,
 } from '@twse/shared';
 import { ExternalLink, KeyRound, Shield, Trash2, X } from 'lucide-react';
+import { IS_PAGES_MODE } from '../hooks/useMarketStream';
 
 export interface SettingsModalProps {
   open: boolean;
@@ -13,6 +14,7 @@ export interface SettingsModalProps {
   fugleStatus: FugleStatus;
   onClose: () => void;
   onSaveConfig: (body: UpdateConfigRequest) => Promise<AppConfigResponse>;
+  isPagesMode?: boolean;
 }
 
 export function SettingsModal({
@@ -21,6 +23,7 @@ export function SettingsModal({
   fugleStatus,
   onClose,
   onSaveConfig,
+  isPagesMode = IS_PAGES_MODE,
 }: SettingsModalProps) {
   const [mode, setMode] = useState<DataSourceMode>(config.mode);
   const [apiKeyInput, setApiKeyInput] = useState('');
@@ -78,9 +81,17 @@ export function SettingsModal({
     setSaving(true);
     setError(null);
     try {
-      await onSaveConfig({ fugleApiKey: '' });
+      const wasLive = mode === 'live';
+      const updated = await onSaveConfig({ fugleApiKey: '' });
       setApiKeyInput('');
-      setNotice('已清除記憶體中的 Fugle API Key');
+      setMode(updated.mode);
+      setNotice(
+        isPagesMode
+          ? wasLive && updated.mode === 'demo'
+            ? '已清除瀏覽器本機儲存的 Fugle API Key，並切回模擬盤中 DEMO'
+            : '已清除瀏覽器本機儲存的 Fugle API Key'
+          : '已清除記憶體中的 Fugle API Key',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : '清除失敗');
     } finally {
@@ -142,10 +153,13 @@ export function SettingsModal({
             {config.fugleKeyConfigured && (
               <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
                 <span className="font-mono">
-                  已設定（僅存於伺服器記憶體）：{config.fugleKeyMasked ?? '****'}
+                  {isPagesMode
+                    ? `已設定（已保存於此瀏覽器 localStorage）：${config.fugleKeyMasked ?? '****'}`
+                    : `已設定（僅存於伺服器記憶體）：${config.fugleKeyMasked ?? '****'}`}
                 </span>
                 <button
                   type="button"
+                  data-testid="clear-fugle-key-btn"
                   onClick={() => void handleClearKey()}
                   disabled={saving}
                   className="inline-flex items-center gap-1 text-rose-300 hover:text-rose-200 cursor-pointer"
@@ -178,8 +192,8 @@ export function SettingsModal({
             <p className="text-[11px] text-slate-400 flex items-center gap-1">
               <Shield className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span>
-                {import.meta.env.VITE_PAGES_MODE === 'true'
-                  ? 'API Key 僅暫存於本次分頁記憶體，絕不寫入 localStorage 或 Cookie，直接透過加密 WebSocket 連線富果。'
+                {isPagesMode
+                  ? '靜態網頁模式會將 API Key 與模式保存於此瀏覽器本機（localStorage），重整網頁後仍會自動保留並直連富果加密 WebSocket；若使用公用電腦，離開前請按上方「清除」移除金鑰。'
                   : 'API Key 僅保存於後端記憶體，絕不寫入磁碟、不回傳明文，也不暴露於瀏覽器。'}
               </span>
             </p>
