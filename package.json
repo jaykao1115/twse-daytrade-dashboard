@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -p shared/tsconfig.json --noEmit",
     "start": "node server/dist/index.js",
-    "dev": "npm run dev -w server --if-present"
+    "dev": "npm run dev -w server --if-present",
+    "sync:pulse": "node scripts/sync-pulse-watchlist.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

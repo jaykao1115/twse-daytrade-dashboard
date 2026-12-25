@@ -1,0 +1,590 @@
+{
+  "version": 1,
+  "source": "twse-pulse",
+  "tradingDate": "2026-12-24",
+  "rocTradeDate": "115/12/24",
+  "session": "premarket",
+  "generatedAt": "2026-12-25T00:59:00.000Z",
+  "sourceUrl": "https://jaykao1115.github.io/twse-pulse/data/latest.json",
+  "watchlist": [
+    {
+      "symbol": "2851",
+      "name": "中再保",
+      "referencePrice": 46.1,
+      "prevHigh": 46.1,
+      "prevLow": 44.2,
+      "prevOpen": 44.3,
+      "changePct": 4.77,
+      "volumeLots": 8689,
+      "score": 84,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 23,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 17,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 18,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 8,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 12,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 7.48,
+      "mainForce5dLots": 10132,
+      "whale400CumDiffPp": 0.62,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "法人主導",
+        "站上月均"
+      ],
+      "rank": 1,
+      "note": "Pulse #1 (84分) 主力大戶共振・大戶增持散戶減"
+    },
+    {
+      "symbol": "2609",
+      "name": "陽明",
+      "referencePrice": 60.4,
+      "prevHigh": 60.8,
+      "prevLow": 60.1,
+      "prevOpen": 60.3,
+      "changePct": 0.33,
+      "volumeLots": 8406,
+      "score": 84,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 25,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 17,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 16,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 8,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 12,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 4.21,
+      "mainForce5dLots": 17017,
+      "whale400CumDiffPp": 0.67,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "法人主導",
+        "站上月均"
+      ],
+      "rank": 2,
+      "note": "Pulse #2 (84分) 主力大戶共振・大戶增持散戶減"
+    },
+    {
+      "symbol": "2548",
+      "name": "華固",
+      "referencePrice": 117.5,
+      "prevHigh": 117.5,
+      "prevLow": 111,
+      "prevOpen": 111.5,
+      "changePct": 2.17,
+      "volumeLots": 8361,
+      "score": 83,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 23,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 20,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 12,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 8,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 14,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 15.16,
+      "mainForce5dLots": 13075,
+      "whale400CumDiffPp": 4.61,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "法人主導",
+        "站上月均",
+        "高殖利率"
+      ],
+      "rank": 3,
+      "note": "Pulse #3 (83分) 主力大戶共振・大戶增持散戶減"
+    },
+    {
+      "symbol": "5388",
+      "name": "中磊",
+      "referencePrice": 109.5,
+      "prevHigh": 109.5,
+      "prevLow": 99.2,
+      "prevOpen": 102,
+      "changePct": 7.35,
+      "volumeLots": 77545,
+      "score": 81,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 25,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 20,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 14,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 10,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 6,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 42.41,
+      "mainForce5dLots": 37275,
+      "whale400CumDiffPp": 12.88,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "土洋合買",
+        "站上月均"
+      ],
+      "rank": 4,
+      "note": "Pulse #4 (81分) 主力大戶共振・大戶增持散戶減"
+    },
+    {
+      "symbol": "2317",
+      "name": "鴻海",
+      "referencePrice": 225,
+      "prevHigh": 225,
+      "prevLow": 219,
+      "prevOpen": 221,
+      "changePct": 2.51,
+      "volumeLots": 24257,
+      "score": 80,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 22,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 14,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 18,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 10,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 10,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 3.04,
+      "mainForce5dLots": 31537,
+      "whale400CumDiffPp": 0.17,
+      "badges": [
+        "主力大戶共振",
+        "法人主導",
+        "站上月均"
+      ],
+      "rank": 5,
+      "note": "Pulse #5 (80分) 主力大戶共振・法人主導"
+    },
+    {
+      "symbol": "3036",
+      "name": "文曄",
+      "referencePrice": 214.5,
+      "prevHigh": 214.5,
+      "prevLow": 196,
+      "prevOpen": 201,
+      "changePct": 8.33,
+      "volumeLots": 20890,
+      "score": 80,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 22,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 17,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 14,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 10,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 11,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 21.34,
+      "mainForce5dLots": 18597,
+      "whale400CumDiffPp": 0.85,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "法人主導",
+        "站上月均"
+      ],
+      "rank": 6,
+      "note": "Pulse #6 (80分) 主力大戶共振・大戶增持散戶減"
+    },
+    {
+      "symbol": "3706",
+      "name": "神達",
+      "referencePrice": 75.1,
+      "prevHigh": 75.1,
+      "prevLow": 72.4,
+      "prevOpen": 73,
+      "changePct": 2.88,
+      "volumeLots": 18509,
+      "score": 80,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 23,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 20,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 6,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 12,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 8,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 11,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 18.6,
+      "mainForce5dLots": 32480,
+      "whale400CumDiffPp": 1.96,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "法人主導",
+        "站上月均",
+        "高殖利率"
+      ],
+      "rank": 7,
+      "note": "Pulse #7 (80分) 主力大戶共振・大戶增持散戶減"
+    },
+    {
+      "symbol": "8112",
+      "name": "至上",
+      "referencePrice": 79.2,
+      "prevHigh": 79.4,
+      "prevLow": 77.7,
+      "prevOpen": 78.1,
+      "changePct": 1.41,
+      "volumeLots": 2920,
+      "score": 79,
+      "scoreBreakdown": [
+        {
+          "key": "mf",
+          "label": "主力累積",
+          "val": 24,
+          "max": 25
+        },
+        {
+          "key": "whale",
+          "label": "大戶籌碼",
+          "val": 17,
+          "max": 20
+        },
+        {
+          "key": "t86",
+          "label": "單日法人",
+          "val": 5,
+          "max": 10
+        },
+        {
+          "key": "momentum",
+          "label": "價量動能",
+          "val": 16,
+          "max": 20
+        },
+        {
+          "key": "liq",
+          "label": "流動性",
+          "val": 5,
+          "max": 10
+        },
+        {
+          "key": "val",
+          "label": "估值殖利率",
+          "val": 12,
+          "max": 15
+        }
+      ],
+      "monthlyBias": 2.63,
+      "mainForce5dLots": 2604,
+      "whale400CumDiffPp": 0.67,
+      "badges": [
+        "主力大戶共振",
+        "大戶增持散戶減",
+        "法人主導",
+        "站上月均"
+      ],
+      "rank": 8,
+      "note": "Pulse #8 (79分) 主力大戶共振・大戶增持散戶減"
+    }
+  ],
+  "targets": [
+    {
+      "id": "pulse-2026-12-24-2851-breakout",
+      "symbol": "2851",
+      "type": "breakout",
+      "condition": "gte",
+      "targetPrice": 47.05,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #1（評分 84）突破前高／轉強監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340000
+    },
+    {
+      "id": "pulse-2026-12-24-2851-support",
+      "symbol": "2851",
+      "type": "entry_long",
+      "condition": "lte",
+      "targetPrice": 44.7,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #1（評分 84）回測支撐／拉回承接監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340001
+    },
+    {
+      "id": "pulse-2026-12-24-2609-breakout",
+      "symbol": "2609",
+      "type": "breakout",
+      "condition": "gte",
+      "targetPrice": 61.7,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #2（評分 84）突破前高／轉強監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340000
+    },
+    {
+      "id": "pulse-2026-12-24-2609-support",
+      "symbol": "2609",
+      "type": "entry_long",
+      "condition": "lte",
+      "targetPrice": 59.4,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #2（評分 84）回測支撐／拉回承接監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340001
+    },
+    {
+      "id": "pulse-2026-12-24-2548-breakout",
+      "symbol": "2548",
+      "type": "breakout",
+      "condition": "gte",
+      "targetPrice": 120,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #3（評分 83）突破前高／轉強監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340000
+    },
+    {
+      "id": "pulse-2026-12-24-2548-support",
+      "symbol": "2548",
+      "type": "entry_long",
+      "condition": "lte",
+      "targetPrice": 113.5,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #3（評分 83）回測支撐／拉回承接監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340001
+    },
+    {
+      "id": "pulse-2026-12-24-5388-breakout",
+      "symbol": "5388",
+      "type": "breakout",
+      "condition": "gte",
+      "targetPrice": 112,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #4（評分 81）突破前高／轉強監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340000
+    },
+    {
+      "id": "pulse-2026-12-24-5388-support",
+      "symbol": "5388",
+      "type": "entry_long",
+      "condition": "lte",
+      "targetPrice": 106,
+      "enabled": true,
+      "note": "TWSE Pulse 潛力股 #4（評分 81）回測支撐／拉回承接監控",
+      "triggeredAt": null,
+      "acknowledged": false,
+      "createdAt": 1798160340001
+    }
+  ]
+}

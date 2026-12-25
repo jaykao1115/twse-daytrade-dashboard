@@ -2,12 +2,13 @@ import { useMemo, useState, type FormEvent } from 'react';
 import {
   evaluateTargetsForQuote,
   formatTwsePrice,
+  type PulseSyncMeta,
   type QuoteSnapshot,
   type TargetEvaluation,
   type TargetPriceRule,
   type WatchlistItem,
 } from '@twse/shared';
-import { Plus, Search, Target, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, Search, Target, Trash2 } from 'lucide-react';
 import {
   formatConditionSymbol,
   getPriceColorClass,
@@ -15,15 +16,24 @@ import {
   TARGET_TYPE_STYLES,
 } from '../utils/targetStyles';
 
+export interface PulseSyncActionResult {
+  applied: boolean;
+  tradingDate: string | null;
+  watchlistCount: number;
+  targetCount: number;
+}
+
 export interface WatchlistTableProps {
   watchlist: WatchlistItem[];
   quotes: Record<string, QuoteSnapshot>;
   targets: TargetPriceRule[];
   selectedSymbol: string;
   flashingSymbols: Record<string, number>;
+  pulseMeta?: PulseSyncMeta;
   onSelectSymbol: (symbol: string) => void;
   onAddSymbol: (symbol: string) => Promise<void>;
   onRemoveSymbol: (symbol: string) => Promise<void>;
+  onSyncPulse?: () => Promise<PulseSyncActionResult>;
 }
 
 type StatusFilter = 'all' | 'TRIGGERED' | 'NEAR' | 'has_targets';
@@ -46,15 +56,40 @@ export function WatchlistTable({
   targets,
   selectedSymbol,
   flashingSymbols,
+  pulseMeta,
   onSelectSymbol,
   onAddSymbol,
   onRemoveSymbol,
+  onSyncPulse,
 }: WatchlistTableProps) {
   const [newSymbol, setNewSymbol] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [syncingPulse, setSyncingPulse] = useState(false);
+  const [pulseNotice, setPulseNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
+  const handleSyncPulse = async () => {
+    if (!onSyncPulse || syncingPulse) return;
+    setSyncingPulse(true);
+    setAddError(null);
+    setPulseNotice(null);
+    try {
+      const res = await onSyncPulse();
+      if (res.applied) {
+        setPulseNotice(
+          `已同步 TWSE Pulse${res.tradingDate ? ` (${res.tradingDate})` : ''}：${res.watchlistCount} 檔潛力股 / ${res.targetCount} 組目標價`,
+        );
+      } else {
+        setPulseNotice('目前無法取得最新 TWSE Pulse 快照，保留現有觀察清單');
+      }
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : '同步 TWSE Pulse 失敗');
+    } finally {
+      setSyncingPulse(false);
+    }
+  };
 
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -108,38 +143,70 @@ export function WatchlistTable({
       {/* Header & Add Form */}
       <div className="p-3.5 sm:p-4 border-b border-[#1f2937] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Target className="w-4 h-4 text-sky-400" />
             <h2 className="text-sm font-semibold text-white">盤中觀察清單與目標價監控</h2>
             <span className="text-[11px] text-slate-400 tabular-nums">
               ({rows.length}/{watchlist.length})
             </span>
+            {pulseMeta?.tradingDate && (
+              <span
+                data-testid="pulse-sync-date"
+                className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono text-emerald-300"
+              >
+                Pulse {pulseMeta.tradingDate}
+              </span>
+            )}
           </div>
 
-          {/* Add Symbol Form */}
-          <form onSubmit={handleAdd} className="flex items-center gap-1.5">
-            <input
-              type="text"
-              data-testid="add-symbol-input"
-              value={newSymbol}
-              onChange={(e) => {
-                setNewSymbol(e.target.value);
-                if (addError) setAddError(null);
-              }}
-              placeholder="輸入代號如 2609"
-              className="w-32 sm:w-36 px-2.5 py-1.5 rounded-lg bg-[#0b0f17] border border-[#1f2937] text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono uppercase"
-            />
-            <button
-              type="submit"
-              data-testid="add-symbol-btn"
-              disabled={adding}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-medium transition cursor-pointer disabled:opacity-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>新增</span>
-            </button>
-          </form>
+          {/* Pulse Sync + Add Symbol Form */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onSyncPulse && (
+              <button
+                type="button"
+                data-testid="sync-pulse-btn"
+                onClick={() => void handleSyncPulse()}
+                disabled={syncingPulse}
+                title="依最新 TWSE Pulse 潛力股快照同步觀察清單與目標價（保留 Fugle Key 與 LIVE 模式）"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingPulse ? 'animate-spin' : ''}`} />
+                <span>同步 Pulse 潛力股</span>
+              </button>
+            )}
+            <form onSubmit={handleAdd} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-testid="add-symbol-input"
+                value={newSymbol}
+                onChange={(e) => {
+                  setNewSymbol(e.target.value);
+                  if (addError) setAddError(null);
+                }}
+                placeholder="輸入代號如 2609"
+                className="w-32 sm:w-36 px-2.5 py-1.5 rounded-lg bg-[#0b0f17] border border-[#1f2937] text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono uppercase"
+              />
+              <button
+                type="submit"
+                data-testid="add-symbol-btn"
+                disabled={adding}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>新增</span>
+              </button>
+            </form>
+          </div>
         </div>
+
+        {pulseNotice && (
+          <div
+            data-testid="pulse-sync-notice"
+            className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-1.5"
+          >
+            {pulseNotice}
+          </div>
+        )}
 
         {addError && (
           <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-1.5">

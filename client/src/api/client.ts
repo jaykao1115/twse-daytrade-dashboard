@@ -11,17 +11,36 @@ import type {
   DeleteWatchlistResponse,
   HealthResponse,
   ImportWatchlistResponse,
+  PulseWatchlistSnapshot,
+  QuoteSnapshot,
   QuotesResponse,
   SimControlRequest,
   SimControlResponse,
   SimTriggerPriceRequest,
   SimTriggerPriceResponse,
+  TargetPriceRule,
   TargetResponse,
   TargetsResponse,
   UpdateConfigRequest,
   UpdateTargetRequest,
+  WatchlistItem,
   WatchlistResponse,
 } from '@twse/shared';
+
+export interface PulseSnapshotApiResponse {
+  snapshot: PulseWatchlistSnapshot | null;
+  pulseSyncedDate: string | null;
+}
+
+export interface PulseSyncApiResponse {
+  applied: boolean;
+  tradingDate: string;
+  watchlistCount: number;
+  targetCount: number;
+  watchlist: WatchlistItem[];
+  targets: TargetPriceRule[];
+  quotes: Record<string, QuoteSnapshot>;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -134,5 +153,11 @@ export const apiClient = {
     requestJson<SimTriggerPriceResponse>('/api/sim/trigger-price', {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+
+  getPulseSnapshot: () => requestJson<PulseSnapshotApiResponse>('/api/pulse/snapshot'),
+  syncPulseWatchlist: () =>
+    requestJson<PulseSyncApiResponse>('/api/pulse/sync', {
+      method: 'POST',
     }),
 };

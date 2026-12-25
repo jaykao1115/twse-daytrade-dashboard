@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import {
   detectAlertTransitions,
+  isValidPulseSnapshot,
   isValidTwseSymbol,
   normalizeTwseSymbol,
   parsePremarketWatchlist,
@@ -13,6 +14,7 @@ import {
   type AppConfigResponse,
   type DataSourceMode,
   type HealthResponse,
+  type PulseWatchlistSnapshot,
   type QuoteSnapshot,
   type SimSpeed,
   type TargetCondition,
@@ -52,6 +54,8 @@ export interface CreateServerOptions {
   simOptions?: SimulatedProviderOptions;
   fugleOptions?: FugleProviderOptions;
   autoStartProvider?: boolean;
+  pulseSnapshotPath?: string;
+  pulseAutoSync?: boolean;
 }
 
 export interface DashboardServerRuntime {
@@ -83,6 +87,41 @@ export function createDashboardServer(
     ...(options.fugleOptions ?? {}),
     apiKey: fugleApiKeyInMemory,
   });
+
+  const resolvedPulseSnapshotPath =
+    options.pulseSnapshotPath ??
+    process.env.PULSE_SNAPSHOT_PATH ??
+    path.resolve(__dirname, '../../client/public/data/pulse-watchlist.json');
+
+  const loadPulseSnapshot = (): PulseWatchlistSnapshot | null => {
+    try {
+      if (!fs.existsSync(resolvedPulseSnapshotPath)) return null;
+      const raw = JSON.parse(fs.readFileSync(resolvedPulseSnapshotPath, 'utf8')) as unknown;
+      return isValidPulseSnapshot(raw) ? raw : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const registerPulseCatalog = (snapshot: PulseWatchlistSnapshot) => {
+    simProvider.registerCatalogEntries(
+      snapshot.watchlist.map((e) => ({
+        symbol: e.symbol,
+        name: e.name,
+        referencePrice: e.referencePrice,
+        baseLotVolume: e.volumeLots,
+      })),
+    );
+  };
+
+  // Only auto-sync & override catalog on boot when explicitly opted in via PULSE_AUTO_SYNC=true
+  if (options.pulseAutoSync === true) {
+    const initialPulseSnapshot = loadPulseSnapshot();
+    if (initialPulseSnapshot) {
+      registerPulseCatalog(initialPulseSnapshot);
+      store.applyPulseSnapshot(initialPulseSnapshot);
+    }
+  }
 
   let activeMode: DataSourceMode = store.getSettings().mode;
   let activeProvider: MarketDataProvider =
@@ -644,6 +683,45 @@ export function createDashboardServer(
     const triggeredAlerts = afterAlerts.filter((a) => !beforeIds.has(a.id));
 
     res.json({ quote, triggeredAlerts });
+  });
+
+  // ---- TWSE Pulse Watchlist Sync Endpoints ----
+
+  app.get('/api/pulse/snapshot', (_req, res) => {
+    const snapshot = loadPulseSnapshot();
+    res.json({
+      snapshot,
+      pulseSyncedDate: store.getPulseSyncedDate(),
+    });
+  });
+
+  app.post('/api/pulse/sync', async (_req, res) => {
+    const snapshot = loadPulseSnapshot();
+    if (!snapshot) {
+      res.status(404).json({
+        error: '找不到有效的 TWSE Pulse 潛力股快照檔',
+        code: 'PULSE_SNAPSHOT_NOT_FOUND',
+      });
+      return;
+    }
+
+    registerPulseCatalog(snapshot);
+    const applied = store.applyPulseSnapshot(snapshot);
+    previousMetByRuleId = {};
+    lastAlertAtByRuleId = {};
+    await syncSymbolsToProviders();
+    simProvider.reset();
+
+    // Strictly preserve fugleApiKeyInMemory and activeMode
+    res.json({
+      applied: true,
+      tradingDate: applied.tradingDate,
+      watchlistCount: applied.watchlist.length,
+      targetCount: applied.targets.length,
+      watchlist: applied.watchlist,
+      targets: applied.targets,
+      quotes: activeProvider.getQuotes(),
+    });
   });
 
   // ---- Static Frontend (client/dist) ----

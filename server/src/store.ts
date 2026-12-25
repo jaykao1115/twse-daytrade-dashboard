@@ -6,6 +6,7 @@ import {
   DEFAULT_V6_GUARDRAILS,
   type AlertEvent,
   type DataSourceMode,
+  type PulseWatchlistSnapshot,
   type TargetCondition,
   type TargetPriceRule,
   type TargetType,
@@ -31,6 +32,7 @@ export interface PersistedState {
   watchlist: WatchlistItem[];
   targets: TargetPriceRule[];
   alerts: AlertEvent[];
+  pulseSyncedDate?: string | null;
 }
 
 export interface StoreOptions {
@@ -150,8 +152,20 @@ export class DashboardStore {
       const watchlist = Array.isArray(parsed.watchlist) ? parsed.watchlist : [];
       const targets = Array.isArray(parsed.targets) ? parsed.targets : [];
       const alerts = Array.isArray(parsed.alerts) ? parsed.alerts : [];
+      const pulseSyncedDate =
+        typeof parsed.pulseSyncedDate === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(parsed.pulseSyncedDate)
+          ? parsed.pulseSyncedDate
+          : null;
 
-      return { version: 1, settings, watchlist, targets, alerts };
+      return {
+        version: 1,
+        settings,
+        watchlist,
+        targets,
+        alerts,
+        ...(pulseSyncedDate ? { pulseSyncedDate } : {}),
+      };
     } catch {
       return null;
     }
@@ -360,5 +374,35 @@ export class DashboardStore {
   clearAlerts(): void {
     this.state.alerts = [];
     this.persist();
+  }
+
+  // ---- TWSE Pulse Sync ----
+
+  getPulseSyncedDate(): string | null {
+    return this.state.pulseSyncedDate ?? null;
+  }
+
+  applyPulseSnapshot(snapshot: PulseWatchlistSnapshot): {
+    tradingDate: string;
+    watchlist: WatchlistItem[];
+    targets: TargetPriceRule[];
+  } {
+    const now = Date.now();
+    const len = snapshot.watchlist.length;
+    this.state.watchlist = snapshot.watchlist.map((entry, idx) => ({
+      symbol: entry.symbol,
+      name: entry.name,
+      addedAt: now - (len - idx) * 1000,
+      category: idx < 4 ? 'daytrade' : 'manual',
+      note: entry.note,
+    }));
+    this.state.targets = snapshot.targets.map((rule) => ({ ...rule }));
+    this.state.pulseSyncedDate = snapshot.tradingDate;
+    this.persist();
+    return {
+      tradingDate: snapshot.tradingDate,
+      watchlist: this.getWatchlist(),
+      targets: this.getTargets(),
+    };
   }
 }

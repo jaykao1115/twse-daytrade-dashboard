@@ -207,6 +207,7 @@ export function App() {
               targets={state.targets}
               selectedSymbol={selectedSymbol}
               flashingSymbols={state.flashingSymbols}
+              pulseMeta={state.pulseMeta}
               onSelectSymbol={setSelectedSymbol}
               onAddSymbol={async (sym) => {
                 await actions.addSymbol(sym);
@@ -214,6 +215,7 @@ export function App() {
               onRemoveSymbol={async (sym) => {
                 await actions.removeSymbol(sym);
               }}
+              onSyncPulse={actions.syncPulseWatchlist}
             />
 
             <AlertCenter

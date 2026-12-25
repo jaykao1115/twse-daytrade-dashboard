@@ -13,6 +13,8 @@ const initialFugleApiKey = process.env.FUGLE_API_KEY ?? '';
 const runtime = createDashboardServer({
   dataFilePath,
   initialFugleApiKey,
+  pulseSnapshotPath: process.env.PULSE_SNAPSHOT_PATH,
+  pulseAutoSync: process.env.PULSE_AUTO_SYNC === 'true',
 });
 
 const shutdown = async (signal: string) => {

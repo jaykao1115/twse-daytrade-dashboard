@@ -8,6 +8,7 @@ import {
   type DataSourceMode,
   type FugleStatus,
   type IntradayCandle,
+  type PulseSyncMeta,
   type QuoteSnapshot,
   type ServerToClientMessage,
   type SimControlRequest,
@@ -37,7 +38,14 @@ export interface MarketStreamState {
   alerts: AlertEvent[];
   toasts: AlertEvent[];
   flashingSymbols: Record<string, number>;
+  pulseMeta: PulseSyncMeta;
 }
+
+const DEFAULT_PULSE_META: PulseSyncMeta = {
+  tradingDate: null,
+  syncedAt: null,
+  source: null,
+};
 
 const DEFAULT_FUGLE_STATUS: FugleStatus = {
   configured: false,
@@ -72,6 +80,7 @@ export function useMarketStream(onAlertFired?: (alert: AlertEvent) => void) {
   const [alerts, setAlerts] = useState<AlertEvent[]>([]);
   const [toasts, setToasts] = useState<AlertEvent[]>([]);
   const [flashingSymbols, setFlashingSymbols] = useState<Record<string, number>>({});
+  const [pulseMeta, setPulseMeta] = useState<PulseSyncMeta>(DEFAULT_PULSE_META);
 
   const onAlertRef = useRef(onAlertFired);
   onAlertRef.current = onAlertFired;
@@ -137,6 +146,20 @@ export function useMarketStream(onAlertFired?: (alert: AlertEvent) => void) {
         }
         return merged;
       });
+      void apiClient
+        .getPulseSnapshot()
+        .then((pulse) => {
+          if (pulse.pulseSyncedDate) {
+            setPulseMeta({
+              tradingDate: pulse.pulseSyncedDate,
+              syncedAt: null,
+              source: pulse.snapshot?.source ?? 'twse-pulse',
+            });
+          }
+        })
+        .catch(() => {
+          // optional endpoint
+        });
     } finally {
       setLoading(false);
     }
@@ -158,6 +181,7 @@ export function useMarketStream(onAlertFired?: (alert: AlertEvent) => void) {
           setCandles(snap.candles);
           setTargets(snap.targets);
           setAlerts(snap.alerts);
+          setPulseMeta(snap.pulseMeta);
           setLoading(false);
         },
         (alert) => {
@@ -469,6 +493,28 @@ export function useMarketStream(onAlertFired?: (alert: AlertEvent) => void) {
     return res.candles;
   }, []);
 
+  const syncPulseWatchlist = useCallback(async () => {
+    if (IS_PAGES_MODE && engineRef.current) {
+      return engineRef.current.syncPulseSnapshot({ force: true });
+    }
+    const res = await apiClient.syncPulseWatchlist();
+    setWatchlist(res.watchlist);
+    setTargets(res.targets);
+    setQuotes(res.quotes);
+    setCandles({});
+    setPulseMeta({
+      tradingDate: res.tradingDate,
+      syncedAt: Date.now(),
+      source: 'twse-pulse',
+    });
+    return {
+      applied: res.applied,
+      tradingDate: res.tradingDate,
+      watchlistCount: res.watchlistCount,
+      targetCount: res.targetCount,
+    };
+  }, []);
+
   return {
     state: {
       connected,
@@ -485,6 +531,7 @@ export function useMarketStream(onAlertFired?: (alert: AlertEvent) => void) {
       alerts,
       toasts,
       flashingSymbols,
+      pulseMeta,
     } satisfies MarketStreamState,
     actions: {
       addSymbol,
@@ -500,6 +547,7 @@ export function useMarketStream(onAlertFired?: (alert: AlertEvent) => void) {
       triggerSimPrice,
       fetchCandles,
       dismissToast,
+      syncPulseWatchlist,
     },
   };
 }

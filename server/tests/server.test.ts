@@ -227,4 +227,33 @@ describe('Dashboard Server REST & WebSocket API', () => {
     expect(wsMessages.some((m) => m.type === 'init')).toBe(true);
     expect(wsMessages.some((m) => m.type === 'pong')).toBe(true);
   });
+
+  it('serves GET /api/pulse/snapshot and syncs watchlist/targets via POST /api/pulse/sync while preserving Fugle key & mode', async () => {
+    runtime = createDashboardServer({
+      dataFilePath: null,
+      initialFugleApiKey: 'pulse_keep_secret_8899',
+      simOptions: { seed: 99, baseTickIntervalMs: 5_000 },
+    });
+    const { url } = await runtime.start(0, '127.0.0.1');
+
+    const snapRes = await fetch(`${url}/api/pulse/snapshot`);
+    expect(snapRes.status).toBe(200);
+    const snapBody = await snapRes.json();
+    expect(snapBody.snapshot?.source).toBe('twse-pulse');
+    expect(Array.isArray(snapBody.snapshot?.watchlist)).toBe(true);
+    expect(snapBody.snapshot.watchlist.length).toBeGreaterThan(0);
+
+    const syncRes = await fetch(`${url}/api/pulse/sync`, { method: 'POST' });
+    expect(syncRes.status).toBe(200);
+    const syncBody = await syncRes.json();
+    expect(syncBody.applied).toBe(true);
+    expect(syncBody.watchlistCount).toBe(snapBody.snapshot.watchlist.length);
+    expect(syncBody.targetCount).toBe(snapBody.snapshot.targets.length);
+
+    // Fugle API key & mode remain intact
+    const cfg = await (await fetch(`${url}/api/config`)).json();
+    expect(cfg.fugleKeyConfigured).toBe(true);
+    expect(cfg.fugleKeyMasked).toBe('puls****8899');
+    expect(cfg.mode).toBe('demo');
+  });
 });

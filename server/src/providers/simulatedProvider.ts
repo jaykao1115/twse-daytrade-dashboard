@@ -127,6 +127,7 @@ export class SimulatedMarketProvider implements SimulatedMarketController {
   private symbolOrder: string[] = [];
   private states = new Map<string, InternalSymbolState>();
   private customNames = new Map<string, string>();
+  private dynamicCatalog = new Map<string, StockSeedInfo>();
 
   private quoteListeners = new Set<QuoteListener>();
   private candleListeners = new Set<CandleListener>();
@@ -138,6 +139,31 @@ export class SimulatedMarketProvider implements SimulatedMarketController {
     this.initialCandlesCount = options.initialCandlesCount ?? 30;
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.rng = createRng(this.seed);
+  }
+
+  registerCatalogEntries(
+    entries: Array<{
+      symbol: string;
+      name: string;
+      referencePrice: number;
+      baseLotVolume?: number;
+      volatilityTicks?: number;
+    }>,
+  ): void {
+    for (const entry of entries) {
+      const sym = entry.symbol.trim().toUpperCase();
+      if (!sym || !Number.isFinite(entry.referencePrice) || entry.referencePrice <= 0) {
+        continue;
+      }
+      this.dynamicCatalog.set(sym, {
+        symbol: sym,
+        name: entry.name.trim() || `台股 ${sym}`,
+        referencePrice: snapToTick(entry.referencePrice, 'nearest'),
+        volatilityTicks: entry.volatilityTicks ?? 2,
+        baseLotVolume: Math.max(500, Math.round(entry.baseLotVolume ?? 12000)),
+      });
+      this.customNames.set(sym, entry.name.trim() || `台股 ${sym}`);
+    }
   }
 
   async start(): Promise<void> {
@@ -359,7 +385,7 @@ export class SimulatedMarketProvider implements SimulatedMarketController {
   }
 
   private initSymbolState(symbol: string, customName?: string): InternalSymbolState {
-    const known = DEFAULT_TWSE_CATALOG[symbol];
+    const known = this.dynamicCatalog.get(symbol) ?? DEFAULT_TWSE_CATALOG[symbol];
     const symHash = hashSymbol(symbol);
     const localRng = createRng(this.seed ^ symHash);
 

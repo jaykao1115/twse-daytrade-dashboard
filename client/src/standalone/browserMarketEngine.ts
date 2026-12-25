@@ -3,6 +3,7 @@ import {
   DEFAULT_V6_GUARDRAILS,
   calculateDailyLimits,
   detectAlertTransitions,
+  isValidPulseSnapshot,
   isValidTwseSymbol,
   normalizeTwseSymbol,
   parsePremarketWatchlist,
@@ -16,6 +17,8 @@ import {
   type ImportWatchlistResponse,
   type IntradayCandle,
   type OrderBookLevel,
+  type PulseSyncMeta,
+  type PulseWatchlistSnapshot,
   type QuoteSnapshot,
   type SimControlRequest,
   type SimSpeed,
@@ -62,6 +65,8 @@ interface PersistedBrowserData {
   v6Guardrails: V6Guardrails;
   mode?: DataSourceMode;
   fugleKey?: string;
+  pulseSyncedDate?: string | null;
+  pulseSyncedAt?: number | null;
 }
 
 export interface BrowserEngineSnapshot {
@@ -76,6 +81,7 @@ export interface BrowserEngineSnapshot {
   candles: Record<string, IntradayCandle[]>;
   targets: TargetPriceRule[];
   alerts: AlertEvent[];
+  pulseMeta: PulseSyncMeta;
 }
 
 function maskKey(k: string): string | null {
@@ -133,6 +139,13 @@ export class BrowserMarketEngine {
   private prevMetByRuleId: Record<string, boolean> = {};
   private lastAlertAtByRuleId: Record<string, number> = {};
 
+  private pulseCatalog: Record<string, { name: string; ref: number; vol: number }> = {};
+  private pulseSyncedDate: string | null = null;
+  private pulseSyncedAt: number | null = null;
+  private pulseSource: string | null = null;
+  private pulseFetchController: AbortController | null = null;
+  private stopped = false;
+
   private simTimer: number | null = null;
   private fugleWs: WebSocket | null = null;
   private fugleAuthenticated = false;
@@ -160,18 +173,29 @@ export class BrowserMarketEngine {
     }
   }
 
+  private resolveStockName(sym: string): string {
+    return this.pulseCatalog[sym]?.name ?? getStockName(sym);
+  }
+
   start(): void {
+    this.stopped = false;
     if (this.mode === 'live') {
       this.connectFugleWs();
     } else {
       this.ensureSimTimer();
     }
     this.emit();
+    void this.syncPulseSnapshot({ force: false });
   }
 
   stop(): void {
+    this.stopped = true;
     this.clearSimTimer();
     this.teardownFugleWs();
+    if (this.pulseFetchController) {
+      this.pulseFetchController.abort();
+      this.pulseFetchController = null;
+    }
   }
 
   getSnapshot(): BrowserEngineSnapshot {
@@ -203,7 +227,146 @@ export class BrowserMarketEngine {
       candles: { ...this.candles },
       targets: this.targets.map((t) => ({ ...t })),
       alerts: this.alerts.map((a) => ({ ...a })),
+      pulseMeta: {
+        tradingDate: this.pulseSyncedDate,
+        syncedAt: this.pulseSyncedAt,
+        source: this.pulseSource,
+      },
     };
+  }
+
+  // ---- TWSE Pulse Sync ----
+
+  applyPulseSnapshot(
+    snapshot: PulseWatchlistSnapshot,
+    opts?: { force?: boolean },
+  ): boolean {
+    for (const entry of snapshot.watchlist) {
+      this.pulseCatalog[entry.symbol] = {
+        name: entry.name,
+        ref: entry.referencePrice,
+        vol: Math.max(500, entry.volumeLots || 12000),
+      };
+    }
+
+    const force = Boolean(opts?.force);
+    if (!force && this.pulseSyncedDate && snapshot.tradingDate <= this.pulseSyncedDate) {
+      return false;
+    }
+
+    const now = Date.now();
+    const len = snapshot.watchlist.length;
+    this.watchlist = snapshot.watchlist.map((entry, idx) => ({
+      symbol: entry.symbol,
+      name: entry.name,
+      addedAt: now - (len - idx) * 1000,
+      category: idx < 4 ? 'daytrade' : 'manual',
+      note: entry.note,
+    }));
+
+    this.targets = snapshot.targets.map((rule) => ({ ...rule }));
+    this.prevMetByRuleId = {};
+    this.lastAlertAtByRuleId = {};
+
+    // Strictly preserve this.fugleKey, this.mode, this.feeDiscount, this.v6Guardrails
+    if (this.mode === 'demo') {
+      this.quotes = {};
+      this.candles = {};
+      this.cumValueBySym = {};
+      for (const item of this.watchlist) {
+        this.initSimStock(item.symbol, item.name);
+      }
+    } else {
+      const keepSet = new Set(this.watchlist.map((w) => w.symbol));
+      for (const sym of Object.keys(this.quotes)) {
+        if (!keepSet.has(sym)) {
+          delete this.quotes[sym];
+        }
+      }
+      for (const sym of Object.keys(this.candles)) {
+        if (!keepSet.has(sym)) {
+          delete this.candles[sym];
+        }
+      }
+      for (const sym of Object.keys(this.cumValueBySym)) {
+        if (!keepSet.has(sym)) {
+          delete this.cumValueBySym[sym];
+        }
+      }
+      this.reconcileFugleSubs();
+    }
+
+    this.pulseSyncedDate = snapshot.tradingDate;
+    this.pulseSyncedAt = now;
+    this.pulseSource = snapshot.source;
+
+    this.persist();
+    this.emit();
+    return true;
+  }
+
+  async syncPulseSnapshot(opts?: { force?: boolean }): Promise<{
+    applied: boolean;
+    tradingDate: string | null;
+    watchlistCount: number;
+    targetCount: number;
+  }> {
+    if (this.stopped || typeof fetch !== 'function') {
+      return {
+        applied: false,
+        tradingDate: this.pulseSyncedDate,
+        watchlistCount: this.watchlist.length,
+        targetCount: this.targets.length,
+      };
+    }
+
+    let controller: AbortController | null = null;
+    try {
+      this.pulseFetchController?.abort();
+      controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      this.pulseFetchController = controller;
+      const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+      const url = `${base}data/pulse-watchlist.json`;
+      const res = await fetch(url, {
+        cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (this.stopped || controller?.signal.aborted || !res.ok) {
+        return {
+          applied: false,
+          tradingDate: this.pulseSyncedDate,
+          watchlistCount: this.watchlist.length,
+          targetCount: this.targets.length,
+        };
+      }
+      const raw: unknown = await res.json();
+      if (this.stopped || controller?.signal.aborted || !isValidPulseSnapshot(raw)) {
+        return {
+          applied: false,
+          tradingDate: this.pulseSyncedDate,
+          watchlistCount: this.watchlist.length,
+          targetCount: this.targets.length,
+        };
+      }
+      const applied = this.applyPulseSnapshot(raw, opts);
+      return {
+        applied,
+        tradingDate: raw.tradingDate,
+        watchlistCount: this.watchlist.length,
+        targetCount: this.targets.length,
+      };
+    } catch {
+      return {
+        applied: false,
+        tradingDate: this.pulseSyncedDate,
+        watchlistCount: this.watchlist.length,
+        targetCount: this.targets.length,
+      };
+    } finally {
+      if (controller && this.pulseFetchController === controller) {
+        this.pulseFetchController = null;
+      }
+    }
   }
 
   // ---- Mutations ----
@@ -218,7 +381,7 @@ export class BrowserMarketEngine {
     }
     const item: WatchlistItem = {
       symbol: sym,
-      name: name?.trim() || getStockName(sym),
+      name: name?.trim() || this.resolveStockName(sym),
       addedAt: Date.now(),
       category: 'manual',
     };
@@ -261,7 +424,7 @@ export class BrowserMarketEngine {
       }
       const item: WatchlistItem = {
         symbol: entry.symbol,
-        name: getStockName(entry.symbol),
+        name: this.resolveStockName(entry.symbol),
         addedAt: Date.now(),
         category: entry.primaryCategory as WatchlistCategory,
       };
@@ -539,6 +702,18 @@ export class BrowserMarketEngine {
       const subId = String(msg.data?.['id'] ?? msg.id ?? sym);
       if (sym) {
         this.fuglePendingSubs.delete(sym);
+        const topSymbols = new Set(this.watchlist.slice(0, MAX_WS_SLOTS).map((w) => w.symbol));
+        if (!topSymbols.has(sym)) {
+          if (this.fugleWs && this.fugleWs.readyState === WebSocket.OPEN) {
+            try {
+              this.fugleWs.send(JSON.stringify({ event: 'unsubscribe', data: { id: subId } }));
+            } catch {
+              // ignore
+            }
+          }
+          this.reconcileFugleSubs();
+          return;
+        }
         this.fugleSubIds.set(sym, subId);
         this.emit();
       }
@@ -578,6 +753,12 @@ export class BrowserMarketEngine {
       }
     }
 
+    for (const sym of Array.from(this.fuglePendingSubs)) {
+      if (!targetSyms.has(sym)) {
+        this.fuglePendingSubs.delete(sym);
+      }
+    }
+
     for (const sym of targetSyms) {
       if (this.fugleSubIds.has(sym) || this.fuglePendingSubs.has(sym)) continue;
       if (this.fugleSubIds.size + this.fuglePendingSubs.size >= MAX_WS_SLOTS) break;
@@ -602,7 +783,7 @@ export class BrowserMarketEngine {
       (typeof raw['name'] === 'string' && raw['name'].trim()) ||
       prev?.name ||
       this.watchlist.find((w) => w.symbol === sym)?.name ||
-      getStockName(sym);
+      this.resolveStockName(sym);
 
     const isTrial = Boolean(raw['isTrial']);
     const lastTrade = (raw['lastTrade'] ?? {}) as { price?: unknown; size?: unknown; time?: unknown };
@@ -770,7 +951,7 @@ export class BrowserMarketEngine {
   }
 
   private initSimStock(sym: string, customName?: string): void {
-    const info = STOCK_CATALOG[sym];
+    const info = this.pulseCatalog[sym] ?? STOCK_CATALOG[sym];
     const ref = snapToTick(info?.ref ?? 60 + ((parseInt(sym, 10) || 100) % 180), 'nearest');
     const limits = calculateDailyLimits(ref);
     const name = customName || info?.name || `台股 ${sym}`;
@@ -1003,6 +1184,17 @@ export class BrowserMarketEngine {
           this.fugleKey = savedKey;
           this.mode = parsed.mode === 'live' && savedKey.length > 0 ? 'live' : 'demo';
 
+          if (
+            typeof parsed.pulseSyncedDate === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(parsed.pulseSyncedDate)
+          ) {
+            this.pulseSyncedDate = parsed.pulseSyncedDate;
+            this.pulseSource = 'twse-pulse';
+          }
+          if (typeof parsed.pulseSyncedAt === 'number' && Number.isFinite(parsed.pulseSyncedAt)) {
+            this.pulseSyncedAt = parsed.pulseSyncedAt;
+          }
+
           if (Array.isArray(parsed.watchlist) && parsed.watchlist.length > 0) {
             this.watchlist = parsed.watchlist;
             this.targets = Array.isArray(parsed.targets) ? parsed.targets : [];
@@ -1084,6 +1276,8 @@ export class BrowserMarketEngine {
         v6Guardrails: this.v6Guardrails,
         mode: this.mode,
         ...(this.fugleKey.length > 0 ? { fugleKey: this.fugleKey } : {}),
+        ...(this.pulseSyncedDate ? { pulseSyncedDate: this.pulseSyncedDate } : {}),
+        ...(this.pulseSyncedAt !== null ? { pulseSyncedAt: this.pulseSyncedAt } : {}),
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {

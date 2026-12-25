@@ -3,6 +3,7 @@ dist/
 shared/dist/
 server/dist/
 client/dist/
+client/dist-pages/
 *.tsbuildinfo
 coverage/
 .env
