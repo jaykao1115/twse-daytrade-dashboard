@@ -3,8 +3,8 @@
   "source": "twse-pulse",
   "tradingDate": "2026-12-24",
   "rocTradeDate": "115/12/24",
-  "session": "premarket",
-  "generatedAt": "2026-12-25T00:59:00.000Z",
+  "session": "postmarket",
+  "generatedAt": "2026-12-25T10:28:00.000Z",
   "sourceUrl": "https://jaykao1115.github.io/twse-pulse/data/latest.json",
   "watchlist": [
     {
@@ -500,7 +500,7 @@
       "note": "TWSE Pulse 潛力股 #1（評分 84）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340000
+      "createdAt": 1798194480000
     },
     {
       "id": "pulse-2026-12-24-2851-support",
@@ -512,7 +512,7 @@
       "note": "TWSE Pulse 潛力股 #1（評分 84）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340001
+      "createdAt": 1798194480001
     },
     {
       "id": "pulse-2026-12-24-2609-breakout",
@@ -524,7 +524,7 @@
       "note": "TWSE Pulse 潛力股 #2（評分 84）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340000
+      "createdAt": 1798194480000
     },
     {
       "id": "pulse-2026-12-24-2609-support",
@@ -536,7 +536,7 @@
       "note": "TWSE Pulse 潛力股 #2（評分 84）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340001
+      "createdAt": 1798194480001
     },
     {
       "id": "pulse-2026-12-24-2548-breakout",
@@ -548,7 +548,7 @@
       "note": "TWSE Pulse 潛力股 #3（評分 83）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340000
+      "createdAt": 1798194480000
     },
     {
       "id": "pulse-2026-12-24-2548-support",
@@ -560,7 +560,7 @@
       "note": "TWSE Pulse 潛力股 #3（評分 83）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340001
+      "createdAt": 1798194480001
     },
     {
       "id": "pulse-2026-12-24-5388-breakout",
@@ -572,7 +572,7 @@
       "note": "TWSE Pulse 潛力股 #4（評分 81）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340000
+      "createdAt": 1798194480000
     },
     {
       "id": "pulse-2026-12-24-5388-support",
@@ -584,7 +584,7 @@
       "note": "TWSE Pulse 潛力股 #4（評分 81）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798160340001
+      "createdAt": 1798194480001
     }
   ]
 }
