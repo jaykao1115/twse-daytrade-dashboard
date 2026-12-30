@@ -4,7 +4,7 @@
   "tradingDate": "2026-12-29",
   "rocTradeDate": "115/12/29",
   "session": "premarket",
-  "generatedAt": "2026-12-29T17:34:00.000Z",
+  "generatedAt": "2026-12-30T03:47:00.000Z",
   "sourceUrl": "https://jaykao1115.github.io/twse-pulse/data/latest.json",
   "watchlist": [
     {
@@ -55,7 +55,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 10.28,
+      "monthlyBias": 9.74,
       "mainForce5dLots": 21760,
       "whale400CumDiffPp": 0.5,
       "badges": [
@@ -115,7 +115,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 4.75,
+      "monthlyBias": 4.51,
       "mainForce5dLots": 21199,
       "whale400CumDiffPp": 0.17,
       "badges": [
@@ -175,7 +175,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 5.06,
+      "monthlyBias": 4.79,
       "mainForce5dLots": 12693,
       "whale400CumDiffPp": 0.67,
       "badges": [
@@ -235,7 +235,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 7.78,
+      "monthlyBias": 7.36,
       "mainForce5dLots": 8475,
       "whale400CumDiffPp": 0.04,
       "badges": [
@@ -295,7 +295,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 2.32,
+      "monthlyBias": 2.22,
       "mainForce5dLots": 3317,
       "whale400CumDiffPp": 0.91,
       "badges": [
@@ -355,7 +355,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 20.4,
+      "monthlyBias": 19.18,
       "mainForce5dLots": 20827,
       "whale400CumDiffPp": 2.69,
       "badges": [
@@ -416,7 +416,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 43.46,
+      "monthlyBias": 40.41,
       "mainForce5dLots": 41507,
       "whale400CumDiffPp": 12.88,
       "badges": [
@@ -476,7 +476,7 @@
           "max": 15
         }
       ],
-      "monthlyBias": 9.37,
+      "monthlyBias": 8.85,
       "mainForce5dLots": 24216,
       "whale400CumDiffPp": 1.96,
       "badges": [
@@ -500,7 +500,7 @@
       "note": "TWSE Pulse 潛力股 #1（評分 85）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640000
+      "createdAt": 1798602420000
     },
     {
       "id": "pulse-2026-12-29-2353-support",
@@ -512,7 +512,7 @@
       "note": "TWSE Pulse 潛力股 #1（評分 85）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640001
+      "createdAt": 1798602420001
     },
     {
       "id": "pulse-2026-12-29-2317-breakout",
@@ -524,7 +524,7 @@
       "note": "TWSE Pulse 潛力股 #2（評分 84）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640000
+      "createdAt": 1798602420000
     },
     {
       "id": "pulse-2026-12-29-2317-support",
@@ -536,7 +536,7 @@
       "note": "TWSE Pulse 潛力股 #2（評分 84）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640001
+      "createdAt": 1798602420001
     },
     {
       "id": "pulse-2026-12-29-2609-breakout",
@@ -548,7 +548,7 @@
       "note": "TWSE Pulse 潛力股 #3（評分 82）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640000
+      "createdAt": 1798602420000
     },
     {
       "id": "pulse-2026-12-29-2609-support",
@@ -560,7 +560,7 @@
       "note": "TWSE Pulse 潛力股 #3（評分 82）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640001
+      "createdAt": 1798602420001
     },
     {
       "id": "pulse-2026-12-29-2376-breakout",
@@ -572,7 +572,7 @@
       "note": "TWSE Pulse 潛力股 #4（評分 82）突破前高／轉強監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640000
+      "createdAt": 1798602420000
     },
     {
       "id": "pulse-2026-12-29-2376-support",
@@ -584,7 +584,7 @@
       "note": "TWSE Pulse 潛力股 #4（評分 82）回測支撐／拉回承接監控",
       "triggeredAt": null,
       "acknowledged": false,
-      "createdAt": 1798565640001
+      "createdAt": 1798602420001
     }
   ]
 }
