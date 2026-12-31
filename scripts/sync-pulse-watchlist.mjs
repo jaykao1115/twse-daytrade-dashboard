@@ -113,16 +113,73 @@ export function sessionRank(session) {
   return 0;
 }
 
+function isValidCalendarDate(year, month, day) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return false;
+  }
+  if (year < 1912 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+
+export function parseStrictPulseTradingDate(t86Date, rocTradeDate) {
+  const parseOne = (raw) => {
+    const s = typeof raw === 'string' ? raw.trim() : '';
+    if (!s || s === '--' || s === '-' || s === 'N/A') return '';
+
+    const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (isoMatch) {
+      const y = Number(isoMatch[1]);
+      const m = Number(isoMatch[2]);
+      const d = Number(isoMatch[3]);
+      return isValidCalendarDate(y, m, d)
+        ? `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        : '';
+    }
+
+    const compactMatch = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (compactMatch) {
+      const y = Number(compactMatch[1]);
+      const m = Number(compactMatch[2]);
+      const d = Number(compactMatch[3]);
+      return isValidCalendarDate(y, m, d)
+        ? `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        : '';
+    }
+
+    const rocMatch = s.match(/^(\d{2,3})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (rocMatch) {
+      const y = Number(rocMatch[1]) + 1911;
+      const m = Number(rocMatch[2]);
+      const d = Number(rocMatch[3]);
+      return isValidCalendarDate(y, m, d)
+        ? `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        : '';
+    }
+
+    return '';
+  };
+
+  return parseOne(t86Date) || parseOne(rocTradeDate) || '';
+}
+
 export function extractSnapshotFreshness(latestJson) {
-  const tradingDate = normalizePulseTradingDate(
+  const tradingDate = parseStrictPulseTradingDate(
     latestJson?.meta?.t86_date,
     latestJson?.meta?.trade_date,
   );
-  const session = latestJson?.meta?.session === 'premarket' ? 'premarket' : latestJson?.meta?.session === 'postmarket' ? 'postmarket' : '';
-  const generatedAt = resolvePulseGeneratedAt(latestJson?.meta, tradingDate);
-  const generatedAtMs = Number.isFinite(Date.parse(generatedAt)) ? Date.parse(generatedAt) : 0;
+  const session =
+    latestJson?.meta?.session === 'premarket'
+      ? 'premarket'
+      : latestJson?.meta?.session === 'postmarket'
+        ? 'postmarket'
+        : '';
+  const generatedAt = tradingDate ? resolvePulseGeneratedAt(latestJson?.meta, tradingDate) : '';
+  const generatedAtMs = generatedAt && Number.isFinite(Date.parse(generatedAt)) ? Date.parse(generatedAt) : 0;
   return {
-    tradingDate: tradingDate || '',
+    tradingDate,
     session,
     sessionRank: sessionRank(session),
     generatedAt,

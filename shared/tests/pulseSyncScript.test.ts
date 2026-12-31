@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RAW_PULSE_LATEST_URL,
   comparePulseSnapshots,
+  extractSnapshotFreshness,
   fetchFreshestPulseLatest,
   parseCliArgs,
+  parseStrictPulseTradingDate,
   selectFresherPulseSource,
 } from '../../scripts/sync-pulse-watchlist.mjs';
 import { DEFAULT_PULSE_LATEST_URL } from '../src/index.js';
@@ -180,6 +182,45 @@ describe('sync-pulse-watchlist.mjs freshness comparison & fallback', () => {
 
     const raw = fs.readFileSync(wfPath, 'utf-8');
     expect(raw).toContain('holidaySchedule');
+    expect(raw).toContain('if [ "$HOUR" -lt 14 ]; then');
+    expect(raw).toContain('git fetch origin +refs/heads/main:refs/remotes/origin/main');
+    expect(raw).not.toContain('git fetch origin main --depth=1');
+    expect(raw).not.toContain('+refs/heads/main:refs/remotes/origin/main --depth=1');
+    expect(raw).toContain('["git", "rev-parse", "--verify", "origin/main"]');
+    expect(raw).toContain('.lower() == "ok"');
     expect(raw).toContain('git pull --rebase --autostash origin main');
+  });
+
+  it('never lets a degraded undated Pages payload beat a valid dated raw-GitHub snapshot', () => {
+    expect(parseStrictPulseTradingDate('20261230', '')).toBe('2026-12-30');
+    expect(parseStrictPulseTradingDate('2026-12-30', '')).toBe('2026-12-30');
+    expect(parseStrictPulseTradingDate('', '115/12/30')).toBe('2026-12-30');
+    expect(parseStrictPulseTradingDate('', '115-12-30')).toBe('2026-12-30');
+    expect(parseStrictPulseTradingDate('', '--')).toBe('');
+    expect(parseStrictPulseTradingDate('', '115/02/29')).toBe('');
+    expect(parseStrictPulseTradingDate(undefined, undefined)).toBe('');
+
+    const degradedPages = makePulsePayload({
+      t86Date: '',
+      tradeDate: '--',
+      session: 'postmarket',
+      updatedAt: '',
+    });
+    const validRawDec30 = makePulsePayload({
+      t86Date: '20261230',
+      tradeDate: '115/12/30',
+      session: 'postmarket',
+      updatedAt: '2026-12-30 17:48 Asia/Taipei',
+    });
+
+    expect(extractSnapshotFreshness(degradedPages).tradingDate).toBe('');
+    expect(comparePulseSnapshots(validRawDec30, degradedPages)).toBeGreaterThan(0);
+
+    const winner = selectFresherPulseSource([
+      { url: DEFAULT_PULSE_LATEST_URL, data: degradedPages },
+      { url: DEFAULT_RAW_PULSE_LATEST_URL, data: validRawDec30 },
+    ]);
+    expect(winner?.url).toBe(DEFAULT_RAW_PULSE_LATEST_URL);
+    expect(winner?.data).toBe(validRawDec30);
   });
 });
