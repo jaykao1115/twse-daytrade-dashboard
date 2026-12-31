@@ -14,15 +14,74 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
-const OUTPUT_PATH = path.resolve(
-  ROOT_DIR,
-  process.env.PULSE_SNAPSHOT_OUT || 'client/public/data/pulse-watchlist.json',
-);
 
-const LATEST_URL = process.env.PULSE_LATEST_URL || DEFAULT_PULSE_LATEST_URL;
-const TDCC_URL = process.env.PULSE_TDCC_URL || DEFAULT_PULSE_TDCC_URL;
+export const DEFAULT_RAW_PULSE_LATEST_URL =
+  'https://raw.githubusercontent.com/jaykao1115/twse-pulse/main/public/data/latest.json';
+export const DEFAULT_RAW_PULSE_TDCC_URL =
+  'https://raw.githubusercontent.com/jaykao1115/twse-pulse/main/public/data/tdcc/latest.json';
 
-function semanticFingerprint(snap) {
+export function parseCliArgs(argv = process.argv.slice(2), env = process.env) {
+  let pulseUrlArg = null;
+  let fallbackPulseUrlArg = null;
+  let tdccUrlArg = null;
+  let outArg = null;
+  let checkOnly = false;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--pulse-url' && i + 1 < argv.length) {
+      pulseUrlArg = argv[++i];
+    } else if (arg.startsWith('--pulse-url=')) {
+      pulseUrlArg = arg.slice('--pulse-url='.length);
+    } else if (arg === '--fallback-pulse-url' && i + 1 < argv.length) {
+      fallbackPulseUrlArg = argv[++i];
+    } else if (arg.startsWith('--fallback-pulse-url=')) {
+      fallbackPulseUrlArg = arg.slice('--fallback-pulse-url='.length);
+    } else if (arg === '--tdcc-url' && i + 1 < argv.length) {
+      tdccUrlArg = argv[++i];
+    } else if (arg.startsWith('--tdcc-url=')) {
+      tdccUrlArg = arg.slice('--tdcc-url='.length);
+    } else if (arg === '--out' && i + 1 < argv.length) {
+      outArg = argv[++i];
+    } else if (arg.startsWith('--out=')) {
+      outArg = arg.slice('--out='.length);
+    } else if (arg === '--check') {
+      checkOnly = true;
+    }
+  }
+
+  const explicitPrimary = pulseUrlArg ?? env.PULSE_LATEST_URL ?? null;
+  const primaryUrl = explicitPrimary || DEFAULT_PULSE_LATEST_URL;
+  const usingDefaultPrimary = primaryUrl === DEFAULT_PULSE_LATEST_URL;
+
+  let fallbackUrl = null;
+  if (fallbackPulseUrlArg !== null) {
+    fallbackUrl = fallbackPulseUrlArg.trim() || null;
+  } else if (env.PULSE_FALLBACK_URL !== undefined) {
+    fallbackUrl = env.PULSE_FALLBACK_URL.trim() || null;
+  } else if (usingDefaultPrimary) {
+    fallbackUrl = DEFAULT_RAW_PULSE_LATEST_URL;
+  }
+
+  const tdccUrl = tdccUrlArg || env.PULSE_TDCC_URL || DEFAULT_PULSE_TDCC_URL;
+  const tdccFallbackUrl =
+    tdccUrl === DEFAULT_PULSE_TDCC_URL ? DEFAULT_RAW_PULSE_TDCC_URL : null;
+  const outputPath = path.resolve(
+    ROOT_DIR,
+    outArg || env.PULSE_SNAPSHOT_OUT || 'client/public/data/pulse-watchlist.json',
+  );
+
+  return {
+    primaryUrl,
+    fallbackUrl,
+    tdccUrl,
+    tdccFallbackUrl,
+    outputPath,
+    checkOnly,
+  };
+}
+
+export function semanticFingerprint(snap) {
   return JSON.stringify({
     version: snap.version,
     source: snap.source,
@@ -37,13 +96,84 @@ function semanticFingerprint(snap) {
   });
 }
 
-async function fetchJsonWithRetry(url, { required = true, retries = 3, timeoutMs = 20_000 } = {}) {
+export function isValidRawPulseLatest(payload) {
+  return Boolean(
+    payload &&
+      typeof payload === 'object' &&
+      payload.raw &&
+      typeof payload.raw === 'object' &&
+      Array.isArray(payload.raw.STOCK_DAY_ALL) &&
+      payload.raw.STOCK_DAY_ALL.length > 0,
+  );
+}
+
+export function sessionRank(session) {
+  if (session === 'postmarket') return 2;
+  if (session === 'premarket') return 1;
+  return 0;
+}
+
+export function extractSnapshotFreshness(latestJson) {
+  const tradingDate = normalizePulseTradingDate(
+    latestJson?.meta?.t86_date,
+    latestJson?.meta?.trade_date,
+  );
+  const session = latestJson?.meta?.session === 'premarket' ? 'premarket' : latestJson?.meta?.session === 'postmarket' ? 'postmarket' : '';
+  const generatedAt = resolvePulseGeneratedAt(latestJson?.meta, tradingDate);
+  const generatedAtMs = Number.isFinite(Date.parse(generatedAt)) ? Date.parse(generatedAt) : 0;
+  return {
+    tradingDate: tradingDate || '',
+    session,
+    sessionRank: sessionRank(session),
+    generatedAt,
+    generatedAtMs,
+  };
+}
+
+/**
+ * Compare freshness of two raw TWSE Pulse latest.json payloads.
+ * Returns > 0 if `a` is fresher than `b`, < 0 if `b` is fresher, 0 if tied.
+ */
+export function comparePulseSnapshots(a, b) {
+  const fa = extractSnapshotFreshness(a);
+  const fb = extractSnapshotFreshness(b);
+
+  if (fa.tradingDate !== fb.tradingDate) {
+    return fa.tradingDate > fb.tradingDate ? 1 : -1;
+  }
+  if (fa.sessionRank !== fb.sessionRank) {
+    return fa.sessionRank - fb.sessionRank;
+  }
+  if (fa.generatedAtMs !== fb.generatedAtMs) {
+    return fa.generatedAtMs - fb.generatedAtMs;
+  }
+  return 0;
+}
+
+/**
+ * Select the freshest valid snapshot candidate from `[{ url, data }]`.
+ * On ties, keeps the earlier candidate (primary GitHub Pages source).
+ */
+export function selectFresherPulseSource(candidates) {
+  let best = null;
+  for (const candidate of candidates) {
+    if (!candidate || !isValidRawPulseLatest(candidate.data)) {
+      continue;
+    }
+    if (!best || comparePulseSnapshots(candidate.data, best.data) > 0) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+export async function fetchJsonWithRetry(url, { required = true, retries = 3, timeoutMs = 20_000, fetchImpl = fetch } = {}) {
   let lastErr = null;
   for (let attempt = 1; attempt <= retries; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
+      const res = await fetchImpl(url, {
         headers: {
           'User-Agent': 'twse-daytrade-dashboard-pulse-sync/1.0',
           Accept: 'application/json',
@@ -70,13 +200,63 @@ async function fetchJsonWithRetry(url, { required = true, retries = 3, timeoutMs
   return null;
 }
 
-async function main() {
-  console.log(`[sync-pulse] Fetching TWSE Pulse latest snapshot: ${LATEST_URL}`);
-  const [latestJson, tdccJson] = await Promise.all([
-    fetchJsonWithRetry(LATEST_URL, { required: true }),
-    fetchJsonWithRetry(TDCC_URL, { required: false }),
+export async function fetchFreshestPulseLatest({
+  primaryUrl,
+  fallbackUrl = null,
+  fetchJsonImpl = fetchJsonWithRetry,
+} = {}) {
+  if (!fallbackUrl || fallbackUrl === primaryUrl) {
+    const data = await fetchJsonImpl(primaryUrl, { required: true });
+    if (!isValidRawPulseLatest(data)) {
+      throw new Error(`Pulse payload from ${primaryUrl} is missing valid STOCK_DAY_ALL data.`);
+    }
+    return { url: primaryUrl, data };
+  }
+
+  const [primaryData, fallbackData] = await Promise.all([
+    fetchJsonImpl(primaryUrl, { required: false }),
+    fetchJsonImpl(fallbackUrl, { required: false }),
   ]);
 
+  const selected = selectFresherPulseSource([
+    { url: primaryUrl, data: primaryData },
+    { url: fallbackUrl, data: fallbackData },
+  ]);
+
+  if (!selected) {
+    throw new Error(
+      `Failed to fetch valid TWSE Pulse snapshot from both primary (${primaryUrl}) and fallback (${fallbackUrl}).`,
+    );
+  }
+
+  if (selected.url !== primaryUrl) {
+    const pFresh = isValidRawPulseLatest(primaryData) ? extractSnapshotFreshness(primaryData) : null;
+    const fFresh = extractSnapshotFreshness(selected.data);
+    console.log(
+      `[sync-pulse] Selected fresher fallback source (${selected.url}: ${fFresh.tradingDate} ${fFresh.session}) over primary (${pFresh ? `${pFresh.tradingDate} ${pFresh.session}` : 'unavailable'}).`,
+    );
+  }
+
+  return selected;
+}
+
+async function main() {
+  const { primaryUrl, fallbackUrl, tdccUrl, tdccFallbackUrl, outputPath, checkOnly } = parseCliArgs();
+
+  console.log(
+    `[sync-pulse] Fetching TWSE Pulse latest snapshot: ${primaryUrl}${fallbackUrl ? ` (fallback: ${fallbackUrl})` : ''}`,
+  );
+  const [selectedLatest, primaryTdcc] = await Promise.all([
+    fetchFreshestPulseLatest({ primaryUrl, fallbackUrl }),
+    fetchJsonWithRetry(tdccUrl, { required: false }),
+  ]);
+
+  let tdccJson = primaryTdcc;
+  if (!tdccJson && tdccFallbackUrl) {
+    tdccJson = await fetchJsonWithRetry(tdccFallbackUrl, { required: false });
+  }
+
+  const latestJson = selectedLatest.data;
   const tradingDate = normalizePulseTradingDate(
     latestJson?.meta?.t86_date,
     latestJson?.meta?.trade_date,
@@ -86,7 +266,7 @@ async function main() {
   const snapshot = buildPulseWatchlistSnapshot(latestJson, tdccJson, {
     topN: 8,
     targetStockCount: 4,
-    sourceUrl: LATEST_URL,
+    sourceUrl: selectedLatest.url,
     generatedAt,
   });
 
@@ -94,22 +274,34 @@ async function main() {
     throw new Error('Generated Pulse watchlist snapshot failed schema validation.');
   }
 
+  let unchanged = false;
   try {
-    const existingRaw = await fs.readFile(OUTPUT_PATH, 'utf-8');
+    const existingRaw = await fs.readFile(outputPath, 'utf-8');
     const existing = JSON.parse(existingRaw);
     if (isValidPulseSnapshot(existing) && semanticFingerprint(existing) === semanticFingerprint(snapshot)) {
-      console.log('[sync-pulse] Snapshot unchanged — skipping write');
-      return;
+      unchanged = true;
     }
   } catch {
     // Existing snapshot absent or unreadable; proceed with writing fresh file.
   }
 
-  await fs.mkdir(path.dirname(OUTPUT_PATH), { recursive: true });
-  await fs.writeFile(OUTPUT_PATH, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf-8');
+  if (checkOnly) {
+    console.log(
+      `[sync-pulse] --check: tradingDate=${snapshot.tradingDate} (${snapshot.session}), unchanged=${unchanged}`,
+    );
+    return;
+  }
+
+  if (unchanged) {
+    console.log('[sync-pulse] Snapshot unchanged — skipping write');
+    return;
+  }
+
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+  await fs.writeFile(outputPath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf-8');
 
   console.log(
-    `[sync-pulse] Wrote ${OUTPUT_PATH} — tradingDate=${snapshot.tradingDate} (${snapshot.rocTradeDate}, ${snapshot.session}), watchlist=${snapshot.watchlist.length}, targets=${snapshot.targets.length}`,
+    `[sync-pulse] Wrote ${outputPath} — tradingDate=${snapshot.tradingDate} (${snapshot.rocTradeDate}, ${snapshot.session}), watchlist=${snapshot.watchlist.length}, targets=${snapshot.targets.length}`,
   );
   for (const item of snapshot.watchlist) {
     console.log(
@@ -118,7 +310,10 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('[sync-pulse] Fatal error:', err);
-  process.exit(1);
-});
+const isDirectRun = Boolean(process.argv[1] && path.resolve(process.argv[1]) === __filename);
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error('[sync-pulse] Fatal error:', err);
+    process.exit(1);
+  });
+}
